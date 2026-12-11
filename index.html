@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mayak Stone — конструктор макета</title>
+<style>
+:root{--green:#16764b;--dark:#17231d;--muted:#66736c;--line:#e3e9e5;--bg:#f4f7f5}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--dark);font:15px/1.45 Arial,sans-serif}
+header{background:#fff;border-bottom:1px solid var(--line);padding:16px max(20px,calc((100% - 1180px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-weight:800;letter-spacing:.08em;color:var(--green)}.tag{font-size:12px;color:var(--muted)}
+main{max-width:1180px;margin:28px auto;padding:0 18px}.crumb{font-size:13px;color:var(--muted);margin-bottom:18px}
+.product{display:grid;grid-template-columns:1.05fr .95fr;gap:36px;background:#fff;padding:26px;border:1px solid var(--line);border-radius:16px}
+.product-photo{background:#f6f7f6;border-radius:12px;display:flex;align-items:center;justify-content:center;min-height:430px;padding:18px}
+.product-photo img{max-width:100%;max-height:510px;object-fit:contain}
+h1{font-size:30px;line-height:1.15;margin:6px 0 14px}.price{font-size:28px;font-weight:800;margin:20px 0}
+.muted{color:var(--muted)}.description{margin:18px 0 24px;color:#4c5952}
+button{border:0;border-radius:9px;padding:14px 18px;font-weight:700;font-size:14px;cursor:pointer}
+.secondary{background:#f1f4f2;color:#26372d;width:100%;margin:5px 0}.primary{background:var(--green);color:#fff;width:100%;margin:5px 0}
+.outline{background:#fff;border:1px solid var(--green);color:var(--green);width:100%;margin:5px 0}
+.note{font-size:12px;color:var(--muted);margin-top:14px}
+.editor{display:none;margin-top:24px;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.editor-head{padding:18px 22px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.editor-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:650px}
+.stage{background:#e9eeeb;padding:14px;display:flex;align-items:center;justify-content:center;min-height:700px}
+canvas{width:min(100%,680px);height:auto;background:#fff;box-shadow:0 8px 30px #0002;touch-action:none}
+.controls{padding:20px;border-left:1px solid var(--line);overflow:auto}
+.controls h3{font-size:15px;margin:0 0 14px}.field{margin:0 0 15px}.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+input[type=text],textarea,select{width:100%;border:1px solid #d9e1dc;border-radius:8px;padding:10px;font:14px Arial;background:white}
+input[type=range]{width:100%}input[type=color]{width:100%;height:38px;border:1px solid var(--line);border-radius:8px;background:white}
+textarea{min-height:65px;resize:vertical}.hint{font-size:12px;color:var(--muted);margin-top:6px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.actions{display:flex;gap:10px;flex-wrap:wrap}.actions button{flex:1}
+.smallbtn{padding:10px 12px;font-size:12px}.back{background:#eef2ef;color:#34443a}
+footer{max-width:1180px;margin:20px auto 40px;padding:0 18px;color:var(--muted);font-size:12px}
+@media(max-width:800px){.product{grid-template-columns:1fr;padding:16px;gap:18px}.product-photo{min-height:300px}.editor-grid{grid-template-columns:1fr}.controls{border-left:0;border-top:1px solid var(--line)}.stage{min-height:400px;padding:12px}.editor-head{align-items:flex-start;flex-direction:column}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<header><div><div class="brand">MAYAK STONE</div><div class="tag">Демонстрационный конструктор памятника</div></div><div class="tag">Тестовая версия · не подключена к магазину</div></header>
+<main>
+<div class="crumb">Главная / Каталог / Памятник гранитный</div>
+<section class="product" id="product">
+ <div class="product-photo"><img id="productImage" alt="Гранитный памятник" src="https://static.wixstatic.com/media/cde82b_6fc5989cdbd54ae9a1a095c5b3ccd36d~mv2.jpg"></div>
+ <div>
+  <div class="muted">Каталог памятников</div><h1>Памятник гранитный</h1>
+  <div class="muted">Стандартный гранитный памятник без гравировки 96 × 45 см</div>
+  <div class="price">251 000 ₸</div>
+  <div class="row"><button class="secondary" onclick="alert('Демонстрация: товар добавлен в корзину')">Добавить в корзину</button><button class="secondary" onclick="alert('Демонстрация: переход к оформлению заказа')">Купить сейчас</button></div>
+  <button class="primary" id="createBtn">✎ Создать макет</button>
+  <p class="description">Создайте предварительный макет памятника: добавьте портрет, имя, даты и памятную надпись. Результат можно сохранить как изображение.</p>
+  <div class="note">Это демонстрационный проект. Цена и кнопки покупки условные; заказ на сайт Mayak Stone пока не отправляется.</div>
+ </div>
+</section>
+<section class="editor" id="editor">
+ <div class="editor-head"><div><strong>Редактор макета</strong><div class="tag">Перетаскивайте портрет, надписи и символ прямо на памятнике</div></div><button class="back smallbtn" id="backBtn">← Вернуться к товару</button></div>
+ <div class="editor-grid">
+  <div class="stage"><canvas id="canvas" width="900" height="1200"></canvas></div>
+  <aside class="controls">
+   <h3>Портрет</h3>
+   <div class="field"><label>Загрузить фотографию</label><input type="file" id="portraitFile" accept="image/*"><div class="hint">Выберите фото JPG или PNG с компьютера.</div></div>
+   <div class="field"><label>Форма портрета</label><select id="portraitShape"><option value="oval">Овал</option><option value="rect">Прямоугольник</option></select></div>
+   <div class="field"><label>Размер портрета</label><input type="range" id="portraitSize" min="100" max="330" value="205"></div>
+   <div class="field"><label>Чёрно-белый портрет</label><select id="grayscale"><option value="yes">Да</option><option value="no">Нет</option></select></div>
+   <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+   <h3>Надписи</h3>
+   <div class="field"><label>Фамилия, имя, отчество</label><input type="text" id="fullName" value="Иванов Иван Иванович"></div>
+   <div class="row"><div class="field"><label>Дата рождения</label><input type="text" id="birth" value="01.01.1950"></div><div class="field"><label>Дата смерти</label><input type="text" id="death" value="01.01.2025"></div></div>
+   <div class="field"><label>Памятная надпись</label><textarea id="epitaph">Светлая память</textarea></div>
+   <div class="field"><label>Шрифт</label><select id="font"><option value="Georgia">Классический</option><option value="Arial">Простой</option><option value="serif">С засечками</option></select></div>
+   <div class="field"><label>Цвет надписей</label><input type="color" id="textColor" value="#d7d7d7"></div>
+   <div class="field"><label>Декоративный символ</label><select id="symbol"><option value="">Без символа</option><option value="✝">Крест</option><option value="☪">Полумесяц</option><option value="❖">Орнамент</option></select></div>
+   <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+   <h3>Положение и размер</h3>
+   <div class="field"><label>Какой элемент настраиваем</label><select id="activeElement"><option value="name">Фамилия, имя, отчество</option><option value="dates">Даты</option><option value="epitaph">Памятная надпись</option><option value="symbol">Крест / символ</option></select></div>
+   <div class="field"><label>Размер выбранного элемента</label><input type="range" id="elementSize" min="50" max="180" value="100"><div class="hint">Выбери элемент, измени размер или перетащи его мышкой прямо на памятнике.</div></div>
+   <div class="actions"><button class="primary" id="saveBtn">Сохранить PNG</button><button class="back" id="resetBtn">Сбросить</button></div>
+   <div class="hint" id="status" aria-live="polite">Предпросмотр приблизительный. Финальную гравировку согласовывают отдельно.</div>
+  </aside>
+ </div>
+</section>
+</main>
+<footer>Mayak Stone · Независимый тестовый прототип. Не является официальным сайтом и не принимает оплату или реальные заказы.</footer>
+<script>
+const IMAGE_URL='https://static.wixstatic.com/media/cde82b_6fc5989cdbd54ae9a1a095c5b3ccd36d~mv2.jpg';
+const img=new Image(); img.crossOrigin='anonymous'; img.src=IMAGE_URL;
+const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+let portrait=null, px=450, py=455, dragging=false, start=null, size=205;
+const elements={name:{x:450,y:790,scale:1,base:42},dates:{x:450,y:890,scale:1,base:30},epitaph:{x:450,y:990,scale:1,base:34},symbol:{x:450,y:180,scale:1,base:66}};
+let selected='name', dragKind=null;
+function draw(showSelection=true){
+ ctx.clearRect(0,0,900,1200);ctx.fillStyle='#f8f8f8';ctx.fillRect(0,0,900,1200);
+ if(img.complete&&img.naturalWidth){let s=Math.min(900/img.naturalWidth,1200/img.naturalHeight);let w=img.naturalWidth*s,h=img.naturalHeight*s;ctx.drawImage(img,(900-w)/2,(1200-h)/2,w,h)}
+ else {ctx.fillStyle='#222';ctx.fillRect(250,120,400,850);ctx.fillStyle='#fff';ctx.font='30px Arial';ctx.fillText('Загрузка изображения…',300,600)}
+ if(portrait){ctx.save();ctx.beginPath();if($('portraitShape').value==='oval')ctx.ellipse(px,py,size*.39,size*.49,0,0,Math.PI*2);else ctx.roundRect(px-size*.39,py-size*.49,size*.78,size*.98,12);ctx.clip();ctx.filter=$('grayscale').value==='yes'?'grayscale(1) contrast(1.1)':'none';cover(portrait,px-size*.39,py-size*.49,size*.78,size*.98);ctx.restore();ctx.filter='none';ctx.strokeStyle='#d9d0bd';ctx.lineWidth=7;ctx.beginPath();if($('portraitShape').value==='oval')ctx.ellipse(px,py,size*.39,size*.49,0,0,Math.PI*2);else ctx.roundRect(px-size*.39,py-size*.49,size*.78,size*.98,12);ctx.stroke()}
+ const color=$('textColor').value,font=$('font').value;ctx.fillStyle=color;ctx.textAlign='center';ctx.shadowColor='#111';ctx.shadowBlur=3;
+ const sym=elements.symbol; if($('symbol').value){ctx.font=`${sym.base*sym.scale}px Georgia`;ctx.fillText($('symbol').value,sym.x,sym.y)}
+ const n=elements.name;ctx.font=`bold ${n.base*n.scale}px ${font}`;wrapTextAt($('fullName').value,n.x,n.y,650,52*n.scale);
+ const d=elements.dates;ctx.font=`${d.base*d.scale}px ${font}`;ctx.fillText(`${$('birth').value} — ${$('death').value}`,d.x,d.y);
+ const ep=elements.epitaph;ctx.font=`italic ${ep.base*ep.scale}px ${font}`;wrapTextAt($('epitaph').value,ep.x,ep.y,650,44*ep.scale);
+ ctx.shadowBlur=0;
+ // Контур выделения виден только в редакторе и не попадёт в сохранённый PNG.
+ if(showSelection&&$('editor').style.display!=='none'){
+  let e=elements[selected];if(selected==='symbol'&&$('symbol').value){ctx.save();ctx.strokeStyle='#35a36f';ctx.lineWidth=3;ctx.setLineDash([10,7]);ctx.strokeRect(e.x-65*e.scale,e.y-75*e.scale,130*e.scale,90*e.scale);ctx.restore()}
+  else if(selected!=='symbol'){let w=selected==='dates'?520:680,h=selected==='dates'?55:100;ctx.save();ctx.strokeStyle='#35a36f';ctx.lineWidth=3;ctx.setLineDash([10,7]);ctx.strokeRect(e.x-w/2,e.y-h/2,w,h);ctx.restore()}
+ }
+}
+function cover(im,x,y,w,h){let s=Math.max(w/im.width,h/im.height),sw=w/s,sh=h/s,sx=(im.width-sw)/2,sy=(im.height-sh)/2;ctx.drawImage(im,sx,sy,sw,sh,x,y,w,h)}
+function wrapTextAt(text,x,y,maxWidth,lineHeight){let words=(text||'').split(/\s+/),line='',lines=[];for(let word of words){let t=line?line+' '+word:word;if(ctx.measureText(t).width>maxWidth&&line){lines.push(line);line=word}else line=t}if(line)lines.push(line);lines.slice(0,3).forEach((l,i)=>ctx.fillText(l,x,y+i*lineHeight))}
+function setSelected(v){selected=v;$('activeElement').value=v;$('elementSize').value=Math.round(elements[v].scale*100);draw()}
+function hitElement(x,y,key){const e=elements[key];if(key==='symbol')return $('symbol').value&&Math.abs(x-e.x)<75*e.scale&&Math.abs(y-(e.y-25*e.scale))<65*e.scale;if(key==='dates')return Math.abs(x-e.x)<270&&Math.abs(y-e.y)<45;return Math.abs(x-e.x)<350&&Math.abs(y-e.y)<75}
+img.onload=draw;img.onerror=()=>{$('status').textContent='Не удалось автоматически загрузить фото с Wix. Сохрани фотографию памятника на компьютер и попробуй открыть проект с локальным изображением — подключим её следующим шагом.';draw()};
+$('createBtn').onclick=()=>{$('editor').style.display='block';$('editor').scrollIntoView({behavior:'smooth'});draw()};
+$('backBtn').onclick=()=>{$('editor').style.display='none';$('product').scrollIntoView({behavior:'smooth'})};
+['portraitShape','portraitSize','grayscale','fullName','birth','death','epitaph','font','textColor','symbol'].forEach(id=>$(id).addEventListener('input',()=>{size=+$('portraitSize').value;draw()}));
+$('activeElement').onchange=e=>setSelected(e.target.value);
+$('elementSize').oninput=e=>{elements[selected].scale=Number(e.target.value)/100;draw()};
+$('portraitFile').onchange=e=>{let f=e.target.files[0];if(!f)return;let u=URL.createObjectURL(f),p=new Image();p.onload=()=>{portrait=p;px=450;py=455;draw()};p.src=u};
+canvas.addEventListener('pointerdown',e=>{
+ let r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*900/r.width,y=(e.clientY-r.top)*1200/r.height;
+ const order=['symbol','epitaph','dates','name'];let found=order.find(k=>hitElement(x,y,k));
+ if(found){setSelected(found);dragKind=found;dragging=true;start={x,y,ex:elements[found].x,ey:elements[found].y};canvas.setPointerCapture(e.pointerId);return}
+ if(portrait&&Math.abs(x-px)<size*.55&&Math.abs(y-py)<size*.65){dragKind='portrait';dragging=true;start={x,y,px,py};canvas.setPointerCapture(e.pointerId)}
+});
+canvas.addEventListener('pointermove',e=>{if(!dragging)return;let r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*900/r.width,y=(e.clientY-r.top)*1200/r.height;if(dragKind==='portrait'){px=start.px+x-start.x;py=start.py+y-start.y}else{elements[dragKind].x=start.ex+x-start.x;elements[dragKind].y=start.ey+y-start.y}draw()});
+canvas.addEventListener('pointerup',()=>{dragging=false;dragKind=null});canvas.addEventListener('pointercancel',()=>{dragging=false;dragKind=null});
+$('saveBtn').onclick=()=>{try{draw(false);let a=document.createElement('a');a.download='mayak-stone-maket.png';a.href=canvas.toDataURL('image/png');a.click();$('status').textContent='Макет сохранён в PNG.';draw()}catch(e){draw();$('status').textContent='Браузер не разрешил сохранить изображение памятника с Wix (ограничение CORS). Нужно сохранить исходную фотографию на компьютер и подключить её локально.'}};
+$('resetBtn').onclick=()=>{portrait=null;px=450;py=455;size=205;Object.assign(elements,{name:{x:450,y:790,scale:1,base:42},dates:{x:450,y:890,scale:1,base:30},epitaph:{x:450,y:990,scale:1,base:34},symbol:{x:450,y:180,scale:1,base:66}});setSelected('name');$('portraitFile').value='';$('portraitSize').value=205;$('fullName').value='Иванов Иван Иванович';$('birth').value='01.01.1950';$('death').value='01.01.2025';$('epitaph').value='Светлая память';$('symbol').value='';draw()};
+</script>
+</body></html>
