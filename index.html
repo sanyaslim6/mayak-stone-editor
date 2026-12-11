@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mayak Stone — конструктор макета</title>
 <style>
@@ -58,8 +58,9 @@ footer{max-width:1180px;margin:20px auto 40px;padding:0 18px;color:var(--muted);
   <aside class="controls">
    <h3>Портрет</h3>
    <div class="field"><label>Загрузить фотографию</label><input type="file" id="portraitFile" accept="image/*"><div class="hint">Выберите фото JPG или PNG с компьютера.</div></div>
+   <div class="field"><label>Загрузить пример</label><div class="row"><select id="exampleType"><option value="oval">Белый овал</option><option value="rect">Белый прямоугольник</option></select><button type="button" class="back smallbtn" id="addExampleBtn">Загрузить пример</button></div></div>
    <div class="field"><label>Форма портрета</label><select id="portraitShape"><option value="oval">Овал</option><option value="rect">Прямоугольник</option></select></div>
-   <div class="field"><label>Размер портрета</label><input type="range" id="portraitSize" min="100" max="330" value="205"></div>
+   <div class="field"><label>Размер портрета</label><input type="range" id="portraitSize" min="100" max="370" value="205"></div>
    <div class="field"><label>Чёрно-белый портрет</label><select id="grayscale"><option value="yes">Да</option><option value="no">Нет</option></select></div>
    <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
    <h3>Надписи</h3>
@@ -71,7 +72,8 @@ footer{max-width:1180px;margin:20px auto 40px;padding:0 18px;color:var(--muted);
    <div class="field"><label>Декоративный символ</label><select id="symbol"><option value="">Без символа</option><option value="✝">Крест</option><option value="☪">Полумесяц</option><option value="❖">Орнамент</option></select></div>
    <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
    <h3>Положение и размер</h3>
-   <div class="field"><label>Какой элемент настраиваем</label><select id="activeElement"><option value="name">Фамилия, имя, отчество</option><option value="dates">Даты</option><option value="epitaph">Памятная надпись</option><option value="symbol">Крест / символ</option></select></div>
+   <div class="field"><label>Горизонтальное положение</label><div class="actions"><button type="button" class="back smallbtn" id="alignLeft">Слева</button><button type="button" class="back smallbtn" id="alignCenter">По центру</button><button type="button" class="back smallbtn" id="alignRight">Справа</button></div></div>
+   <div class="field"><label>Какой элемент настраиваем</label><select id="activeElement"><option value="portrait">Портрет</option><option value="name">Фамилия, имя, отчество</option><option value="dates">Даты</option><option value="epitaph">Памятная надпись</option><option value="symbol">Крест / символ</option></select></div>
    <div class="field"><label>Размер выбранного элемента</label><input type="range" id="elementSize" min="50" max="180" value="100"><div class="hint">Выбери элемент, измени размер или перетащи его мышкой прямо на памятнике.</div></div>
    <div class="actions"><button class="primary" id="saveBtn">Сохранить PNG</button><button class="back" id="resetBtn">Сбросить</button></div>
    <div class="hint" id="status" aria-live="polite">Предпросмотр приблизительный. Финальную гравировку согласовывают отдельно.</div>
@@ -85,14 +87,78 @@ const IMAGE_URL='https://static.wixstatic.com/media/cde82b_6fc5989cdbd54ae9a1a09
 const img=new Image(); img.crossOrigin='anonymous'; img.src=IMAGE_URL;
 const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d');
 const $=id=>document.getElementById(id);
-let portrait=null, px=450, py=455, dragging=false, start=null, size=205;
+const ELEMENT_SCALE_MIN=Number($('elementSize').min)/100,ELEMENT_SCALE_MAX=Number($('elementSize').max)/100;
+let portraitObjects=[],nextPortraitId=1,selectedObjectId=null,dragging=false,start=null;
 const elements={name:{x:450,y:790,scale:1,base:42},dates:{x:450,y:890,scale:1,base:30},epitaph:{x:450,y:990,scale:1,base:34},symbol:{x:450,y:180,scale:1,base:66}};
-let selected='name', dragKind=null;
+function symbolScaleMax(){
+ ctx.save();ctx.font=`${elements.symbol.base}px Georgia`;
+ const metrics=ctx.measureText($('symbol').value||'✝');ctx.restore();
+ const glyphSize=Math.max(metrics.actualBoundingBoxAscent+metrics.actualBoundingBoxDescent,Math.abs(metrics.actualBoundingBoxLeft)+Math.abs(metrics.actualBoundingBoxRight));
+ return 600*.98/(Number.isFinite(glyphSize)&&glyphSize>0?glyphSize:elements.symbol.base);
+}
+let selected='name', dragKind=null, resizeHandle=null, guides=[];
+function selectedPortrait(){return portraitObjects.find(item=>item.id===selectedObjectId)||null}
+function addPortraitObject(item){const index=portraitObjects.length,radius=22*Math.sqrt(index),angle=index*2.399963229728653,object={id:nextPortraitId++,x:450+radius*Math.cos(angle),y:455+radius*Math.sin(angle),size:205,shape:'oval',...item};portraitObjects.push(object);setSelected('portrait',object.id)}
+function snapDistance(){return 10*900/canvas.getBoundingClientRect().width}
+function handleSize(){return 12*900/canvas.getBoundingClientRect().width}
+function elementBounds(key){
+ if(key==='portrait'){const p=selectedPortrait();return p?{x:p.x-p.size*.39,y:p.y-p.size*.49,w:p.size*.78,h:p.size*.98}:null}
+ const e=elements[key],scale=e.scale;
+ if(key==='symbol'){
+  const text=$('symbol').value||'✝';ctx.save();ctx.font=`${e.base*scale}px Georgia`;const w=Math.max(50,ctx.measureText(text).width+18*scale),h=e.base*scale*1.25;ctx.restore();return{x:e.x-w/2,y:e.y-h,w,h};
+ }
+ const font=$('font').value, text=key==='name'?$('fullName').value:key==='dates'?`${$('birth').value} — ${$('death').value}`:$('epitaph').value;
+ const fontSize=e.base*scale;
+ ctx.save();ctx.font=key==='name'?`bold ${fontSize}px ${font}`:key==='epitaph'?`italic ${fontSize}px ${font}`:`${fontSize}px ${font}`;
+ const maxWidth=650, words=(text||'').split(/\s+/),lines=[];let line='';
+ for(const word of words){const next=line?line+' '+word:word;if(ctx.measureText(next).width>maxWidth&&line){lines.push(line);line=word}else line=next}if(line)lines.push(line);
+ const measured=Math.max(40,...lines.slice(0,3).map(v=>ctx.measureText(v).width));ctx.restore();
+ const width=Math.min(maxWidth,Math.max(key==='dates'?120:100,measured))+20,height=(key==='dates'?fontSize*1.35:Math.min(3,lines.length)*fontSize*1.35)+12;
+ return{x:e.x-width/2,y:e.y-fontSize*.9-6,width,height,w:width,h:height};
+}
+function handlePoints(b){return{nw:[b.x,b.y],n:[b.x+b.w/2,b.y],ne:[b.x+b.w,b.y],e:[b.x+b.w,b.y+b.h/2],se:[b.x+b.w,b.y+b.h],s:[b.x+b.w/2,b.y+b.h],sw:[b.x,b.y+b.h],w:[b.x,b.y+b.h/2]}}
+function pointInHandle(x,y,b){const hs=handleSize();for(const [name,[hx,hy]] of Object.entries(handlePoints(b)))if(Math.abs(x-hx)<=hs&&Math.abs(y-hy)<=hs)return name;return null}
+function scaleFromBounds(key,b,handle,x,y,origin,initialSize,pointerStart){
+ if(key==='portrait'){
+  const object=selectedPortrait(),p=handlePoints(b),opp={nw:'se',n:'s',ne:'sw',e:'w',se:'nw',s:'n',sw:'ne',w:'e'}[handle],anchor=p[opp];if(!object)return;
+  const oldDim=(handle==='n'||handle==='s')?b.h:(handle==='e'||handle==='w')?b.w:Math.max(b.w,b.h),dx=Math.abs(x-anchor[0]),dy=Math.abs(y-anchor[1]);
+  const newDim=handle==='n'||handle==='s'?dy:handle==='e'||handle==='w'?dx:Math.max(dx,dy),next=Math.max(45,Math.min(600,initialSize*newDim/Math.max(1,oldDim)));
+  object.size=next;object.x=origin.x;object.y=origin.y;const nb=elementBounds(key),na=handlePoints(nb)[opp];object.x+=anchor[0]-na[0];object.y+=anchor[1]-na[1];$('portraitSize').value=Math.round(object.size);$('elementSize').value=Math.round(object.size*100/205);return;
+ }
+ elements[key].scale=initialSize;elements[key].x=origin.x;elements[key].y=origin.y;
+ const e=elements[key],p=handlePoints(b),opp={nw:'se',n:'s',ne:'sw',e:'w',se:'nw',s:'n',sw:'ne',w:'e'}[handle],anchor=p[opp];
+  let factor;
+  if(handle==='n'||handle==='s')factor=1+(handle==='s'?1:-1)*(y-pointerStart.y)/b.h;
+  else if(handle==='e'||handle==='w')factor=1+(handle==='e'?1:-1)*(x-pointerStart.x)/b.w;
+  else{
+   const sx=handle==='ne'||handle==='se'?1:-1,sy=handle==='se'||handle==='sw'?1:-1;
+   const dx=(x-pointerStart.x)*sx,dy=(y-pointerStart.y)*sy;
+   factor=1+(dx*b.w+dy*b.h)/(b.w*b.w+b.h*b.h);
+  }
+  const maxScale=key==='symbol'?symbolScaleMax():ELEMENT_SCALE_MAX;
+  const next=Math.max(ELEMENT_SCALE_MIN,Math.min(maxScale,initialSize*Math.max(0,factor)));
+ e.scale=next;
+ const nb=elementBounds(key),np=handlePoints(nb),newAnchor=np[opp];
+  e.x=origin.x+anchor[0]-newAnchor[0];e.y=origin.y+anchor[1]-newAnchor[1];
+ $('elementSize').value=Math.round(e.scale*100);
+}
+function movePosition(key,dx,dy){if(key==='portrait'){const p=selectedPortrait();if(p){p.x+=dx;p.y+=dy}}else{elements[key].x+=dx;elements[key].y+=dy}}
+function setPosition(key,x,y){if(key==='portrait'){const p=selectedPortrait();if(p){p.x=x;p.y=y}}else{elements[key].x=x;elements[key].y=y}}
+function snapPosition(key){
+ const b=elementBounds(key),targets=[],distance=snapDistance();
+ targets.push({x:[450],y:[600]});
+ for(const other of Object.keys(elements))if(other!==key){const ob=elementBounds(other);targets.push({x:[ob.x,ob.x+ob.w/2,ob.x+ob.w],y:[ob.y,ob.y+ob.h/2,ob.y+ob.h]})}
+ for(const object of portraitObjects)if(!(key==='portrait'&&object.id===selectedObjectId)){const ob={x:object.x-object.size*.39,y:object.y-object.size*.49,w:object.size*.78,h:object.size*.98};targets.push({x:[ob.x,ob.x+ob.w/2,ob.x+ob.w],y:[ob.y,ob.y+ob.h/2,ob.y+ob.h]})}
+ let bestX=null,bestY=null;
+ for(const t of targets){for(const [edge,coord] of [['l',b.x],['c',b.x+b.w/2],['r',b.x+b.w]])for(const tx of t.x){const d=tx-coord;if(Math.abs(d)<=distance&&(!bestX||Math.abs(d)<Math.abs(bestX.delta)))bestX={delta:d,at:tx}}
+ for(const [edge,coord] of [['t',b.y],['c',b.y+b.h/2],['b',b.y+b.h]])for(const ty of t.y){const d=ty-coord;if(Math.abs(d)<=distance&&(!bestY||Math.abs(d)<Math.abs(bestY.delta)))bestY={delta:d,at:ty}}}
+ if(bestX){movePosition(key,bestX.delta,0);guides.push({axis:'x',at:bestX.at})}if(bestY){movePosition(key,0,bestY.delta);guides.push({axis:'y',at:bestY.at})}
+}
 function draw(showSelection=true){
  ctx.clearRect(0,0,900,1200);ctx.fillStyle='#f8f8f8';ctx.fillRect(0,0,900,1200);
  if(img.complete&&img.naturalWidth){let s=Math.min(900/img.naturalWidth,1200/img.naturalHeight);let w=img.naturalWidth*s,h=img.naturalHeight*s;ctx.drawImage(img,(900-w)/2,(1200-h)/2,w,h)}
  else {ctx.fillStyle='#222';ctx.fillRect(250,120,400,850);ctx.fillStyle='#fff';ctx.font='30px Arial';ctx.fillText('Загрузка изображения…',300,600)}
- if(portrait){ctx.save();ctx.beginPath();if($('portraitShape').value==='oval')ctx.ellipse(px,py,size*.39,size*.49,0,0,Math.PI*2);else ctx.roundRect(px-size*.39,py-size*.49,size*.78,size*.98,12);ctx.clip();ctx.filter=$('grayscale').value==='yes'?'grayscale(1) contrast(1.1)':'none';cover(portrait,px-size*.39,py-size*.49,size*.78,size*.98);ctx.restore();ctx.filter='none';ctx.strokeStyle='#d9d0bd';ctx.lineWidth=7;ctx.beginPath();if($('portraitShape').value==='oval')ctx.ellipse(px,py,size*.39,size*.49,0,0,Math.PI*2);else ctx.roundRect(px-size*.39,py-size*.49,size*.78,size*.98,12);ctx.stroke()}
+  portraitObjects.forEach(drawPortraitObject);
  const color=$('textColor').value,font=$('font').value;ctx.fillStyle=color;ctx.textAlign='center';ctx.shadowColor='#111';ctx.shadowBlur=3;
  const sym=elements.symbol; if($('symbol').value){ctx.font=`${sym.base*sym.scale}px Georgia`;ctx.fillText($('symbol').value,sym.x,sym.y)}
  const n=elements.name;ctx.font=`bold ${n.base*n.scale}px ${font}`;wrapTextAt($('fullName').value,n.x,n.y,650,52*n.scale);
@@ -100,31 +166,77 @@ function draw(showSelection=true){
  const ep=elements.epitaph;ctx.font=`italic ${ep.base*ep.scale}px ${font}`;wrapTextAt($('epitaph').value,ep.x,ep.y,650,44*ep.scale);
  ctx.shadowBlur=0;
  // Контур выделения виден только в редакторе и не попадёт в сохранённый PNG.
- if(showSelection&&$('editor').style.display!=='none'){
-  let e=elements[selected];if(selected==='symbol'&&$('symbol').value){ctx.save();ctx.strokeStyle='#35a36f';ctx.lineWidth=3;ctx.setLineDash([10,7]);ctx.strokeRect(e.x-65*e.scale,e.y-75*e.scale,130*e.scale,90*e.scale);ctx.restore()}
-  else if(selected!=='symbol'){let w=selected==='dates'?520:680,h=selected==='dates'?55:100;ctx.save();ctx.strokeStyle='#35a36f';ctx.lineWidth=3;ctx.setLineDash([10,7]);ctx.strokeRect(e.x-w/2,e.y-h/2,w,h);ctx.restore()}
+  if(showSelection&&selected&&$('editor').style.display!=='none'){
+   let b=elementBounds(selected),hs=handleSize();if(b){ctx.save();ctx.strokeStyle='#35a36f';ctx.lineWidth=2;ctx.setLineDash([8,5]);ctx.strokeRect(b.x,b.y,b.w,b.h);ctx.setLineDash([]);ctx.fillStyle='#fff';ctx.strokeStyle='#16764b';
+  for(const [hx,hy] of Object.values(handlePoints(b))){ctx.fillRect(hx-hs/2,hy-hs/2,hs,hs);ctx.strokeRect(hx-hs/2,hy-hs/2,hs,hs)}
+   ctx.restore();if(selected==='portrait')drawDeleteHandle(b)}
+  for(const guide of guides){ctx.save();ctx.strokeStyle='#1687ff';ctx.lineWidth=1.5;ctx.setLineDash([7,5]);ctx.beginPath();if(guide.axis==='x'){ctx.moveTo(guide.at,0);ctx.lineTo(guide.at,1200)}else{ctx.moveTo(0,guide.at);ctx.lineTo(900,guide.at)}ctx.stroke();ctx.restore()}
  }
 }
+function drawPortraitObject(object){
+ const w=object.size*.78,h=object.size*.98,left=object.x-w/2,top=object.y-h/2;
+ ctx.save();ctx.beginPath();if(object.shape==='oval')ctx.ellipse(object.x,object.y,w/2,h/2,0,0,Math.PI*2);else if(object.type==='example')ctx.rect(left,top,w,h);else ctx.roundRect(left,top,w,h,12);
+ if(object.type==='example'){ctx.fillStyle='#fff';ctx.fill();ctx.restore();return}
+ ctx.clip();ctx.filter=$('grayscale').value==='yes'?'grayscale(1) contrast(1.1)':'none';cover(object.image,left,top,w,h);ctx.restore();
+ ctx.strokeStyle='#d9d0bd';ctx.lineWidth=7;ctx.beginPath();if(object.shape==='oval')ctx.ellipse(object.x,object.y,w/2,h/2,0,0,Math.PI*2);else ctx.roundRect(left,top,w,h,12);ctx.stroke();
+}
+function deleteHandleBounds(b){const hs=20*900/canvas.getBoundingClientRect().width;let x=b.x+b.w+hs*.7,y=b.y-hs*1.7;if(x+hs>900)x=b.x+b.w-hs*1.7;if(y<0)y=b.y+hs*.7;return{x,y,w:hs,h:hs}}
+function drawDeleteHandle(b){const r=deleteHandleBounds(b),cx=r.x+r.w/2,cy=r.y+r.h/2;ctx.save();ctx.fillStyle='#34443a';ctx.beginPath();ctx.arc(cx,cy,r.w/2,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=Math.max(1,1.5*900/canvas.getBoundingClientRect().width);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(cx-r.w*.2,cy-r.h*.2);ctx.lineTo(cx+r.w*.2,cy+r.h*.2);ctx.moveTo(cx+r.w*.2,cy-r.h*.2);ctx.lineTo(cx-r.w*.2,cy+r.h*.2);ctx.stroke();ctx.restore()}
 function cover(im,x,y,w,h){let s=Math.max(w/im.width,h/im.height),sw=w/s,sh=h/s,sx=(im.width-sw)/2,sy=(im.height-sh)/2;ctx.drawImage(im,sx,sy,sw,sh,x,y,w,h)}
 function wrapTextAt(text,x,y,maxWidth,lineHeight){let words=(text||'').split(/\s+/),line='',lines=[];for(let word of words){let t=line?line+' '+word:word;if(ctx.measureText(t).width>maxWidth&&line){lines.push(line);line=word}else line=t}if(line)lines.push(line);lines.slice(0,3).forEach((l,i)=>ctx.fillText(l,x,y+i*lineHeight))}
-function setSelected(v){selected=v;$('activeElement').value=v;$('elementSize').value=Math.round(elements[v].scale*100);draw()}
-function hitElement(x,y,key){const e=elements[key];if(key==='symbol')return $('symbol').value&&Math.abs(x-e.x)<75*e.scale&&Math.abs(y-(e.y-25*e.scale))<65*e.scale;if(key==='dates')return Math.abs(x-e.x)<270&&Math.abs(y-e.y)<45;return Math.abs(x-e.x)<350&&Math.abs(y-e.y)<75}
+function setSelected(v,objectId=null){
+ if(!v){selected=null;selectedObjectId=null;$('activeElement').value='';$('elementSize').max=Math.round(ELEMENT_SCALE_MAX*100);$('portraitShape').disabled=false;guides=[];draw();return}
+ selected=v;$('activeElement').value=v;$('elementSize').max=v==='symbol'?Math.ceil(symbolScaleMax()*100):Math.round(ELEMENT_SCALE_MAX*100);
+ if(v==='portrait'){
+  if(objectId!==null)selectedObjectId=objectId;else if(!selectedPortrait()&&portraitObjects.length)selectedObjectId=portraitObjects[portraitObjects.length-1].id;const p=selectedPortrait();
+  if(p){$('portraitShape').value=p.shape;$('portraitShape').disabled=p.type==='example';$('portraitSize').value=Math.round(p.size);$('elementSize').value=Math.round(p.size*100/205)}
+  else{selectedObjectId=null;$('portraitShape').disabled=false}
+ }else{selectedObjectId=null;$('portraitShape').disabled=false;$('elementSize').value=Math.round(elements[v].scale*100)}
+ draw();
+}
+function portraitContains(object,x,y){const dx=(x-object.x)/(object.size*.39),dy=(y-object.y)/(object.size*.49);return object.shape==='oval'?dx*dx+dy*dy<=1:Math.abs(dx)<=1&&Math.abs(dy)<=1}
+function hitDeleteHandle(x,y,b){const r=deleteHandleBounds(b);return x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h}
+function hitElement(x,y,key){
+ if(key==='portrait')return portraitObjects.some(object=>portraitContains(object,x,y));
+ if(key==='symbol'&&!$('symbol').value)return false;
+ const b=elementBounds(key);return x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h;
+}
+function monumentBoundsX(){
+ if(!img.complete||!img.naturalWidth||!img.naturalHeight)return null;
+ const scale=Math.min(900/img.naturalWidth,1200/img.naturalHeight),imageWidth=img.naturalWidth*scale,imageLeft=(900-imageWidth)/2;
+ return{left:imageLeft+imageWidth*.152,right:imageLeft+imageWidth*.841};
+}
+function alignSelected(horizontal){
+ if(!selected)return;
+ const monument=monumentBoundsX();if(!monument)return;
+ const b=elementBounds(selected);if(!b)return;const center=(monument.left+monument.right)/2;
+ const left=horizontal==='left'?monument.left:horizontal==='center'?center-b.w/2:monument.right-b.w;
+ movePosition(selected,left-b.x,0);guides=[];draw();
+}
 img.onload=draw;img.onerror=()=>{$('status').textContent='Не удалось автоматически загрузить фото с Wix. Сохрани фотографию памятника на компьютер и попробуй открыть проект с локальным изображением — подключим её следующим шагом.';draw()};
 $('createBtn').onclick=()=>{$('editor').style.display='block';$('editor').scrollIntoView({behavior:'smooth'});draw()};
 $('backBtn').onclick=()=>{$('editor').style.display='none';$('product').scrollIntoView({behavior:'smooth'})};
-['portraitShape','portraitSize','grayscale','fullName','birth','death','epitaph','font','textColor','symbol'].forEach(id=>$(id).addEventListener('input',()=>{size=+$('portraitSize').value;draw()}));
+$('portraitShape').oninput=()=>{const p=selectedPortrait();if(p&&p.type==='photo')p.shape=$('portraitShape').value;draw()};
+$('portraitSize').oninput=()=>{const p=selectedPortrait();if(p){p.size=Number($('portraitSize').value);$('elementSize').value=Math.round(p.size*100/205)}draw()};
+['grayscale','fullName','birth','death','epitaph','font','textColor','symbol'].forEach(id=>$(id).addEventListener('input',()=>{if(selected==='symbol'&&id==='symbol'){$('elementSize').max=Math.ceil(symbolScaleMax()*100);elements.symbol.scale=Math.min(elements.symbol.scale,symbolScaleMax());$('elementSize').value=Math.round(elements.symbol.scale*100)}draw()}));
 $('activeElement').onchange=e=>setSelected(e.target.value);
-$('elementSize').oninput=e=>{elements[selected].scale=Number(e.target.value)/100;draw()};
-$('portraitFile').onchange=e=>{let f=e.target.files[0];if(!f)return;let u=URL.createObjectURL(f),p=new Image();p.onload=()=>{portrait=p;px=450;py=455;draw()};p.src=u};
+$('alignLeft').onclick=()=>alignSelected('left');$('alignCenter').onclick=()=>alignSelected('center');$('alignRight').onclick=()=>alignSelected('right');
+$('elementSize').oninput=e=>{if(!selected)return;if(selected==='portrait'){const p=selectedPortrait();if(!p)return;p.size=Number(e.target.value)*205/100;$('portraitSize').value=Math.round(p.size)}else{const maxScale=selected==='symbol'?symbolScaleMax():ELEMENT_SCALE_MAX;elements[selected].scale=Math.max(ELEMENT_SCALE_MIN,Math.min(maxScale,Number(e.target.value)/100))}draw()};
+$('portraitFile').onchange=e=>{let f=e.target.files[0];if(!f)return;let u=URL.createObjectURL(f),image=new Image(),shape=$('portraitShape').value;e.target.value='';image.onload=()=>{addPortraitObject({type:'photo',image,shape});URL.revokeObjectURL(u)};image.onerror=()=>URL.revokeObjectURL(u);image.src=u};
+$('addExampleBtn').onclick=()=>addPortraitObject({type:'example',shape:$('exampleType').value});
 canvas.addEventListener('pointerdown',e=>{
  let r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*900/r.width,y=(e.clientY-r.top)*1200/r.height;
- const order=['symbol','epitaph','dates','name'];let found=order.find(k=>hitElement(x,y,k));
- if(found){setSelected(found);dragKind=found;dragging=true;start={x,y,ex:elements[found].x,ey:elements[found].y};canvas.setPointerCapture(e.pointerId);return}
- if(portrait&&Math.abs(x-px)<size*.55&&Math.abs(y-py)<size*.65){dragKind='portrait';dragging=true;start={x,y,px,py};canvas.setPointerCapture(e.pointerId)}
+ if(selected==='portrait'&&selectedPortrait()){
+  const b=elementBounds('portrait');if(hitDeleteHandle(x,y,b)){portraitObjects=portraitObjects.filter(object=>object.id!==selectedObjectId);setSelected(portraitObjects.length?'portrait':null,portraitObjects.length?portraitObjects[portraitObjects.length-1].id:null);return}
+ }
+ if(selected&&$('editor').style.display!=='none'){const b=elementBounds(selected),handle=b&&pointInHandle(x,y,b);if(handle){const p=selected==='portrait'?selectedPortrait():null;dragKind=selected;resizeHandle=handle;dragging=true;start={bounds:b,origin:{x:p?p.x:elements[selected].x,y:p?p.y:elements[selected].y},initialSize:p?p.size:elements[selected].scale,pointerStart:{x,y}};canvas.setPointerCapture(e.pointerId);return}}
+ const order=['symbol','epitaph','dates','name','portrait'];let found=order.find(k=>hitElement(x,y,k));
+ if(found){const object=found==='portrait'?[...portraitObjects].reverse().find(item=>portraitContains(item,x,y)):null;setSelected(found,object?.id??null);dragKind=found;dragging=true;const p=found==='portrait'?selectedPortrait():null;start={x,y,ex:p?p.x:elements[found].x,ey:p?p.y:elements[found].y};canvas.setPointerCapture(e.pointerId);return}
+  setSelected(null);
 });
-canvas.addEventListener('pointermove',e=>{if(!dragging)return;let r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*900/r.width,y=(e.clientY-r.top)*1200/r.height;if(dragKind==='portrait'){px=start.px+x-start.x;py=start.py+y-start.y}else{elements[dragKind].x=start.ex+x-start.x;elements[dragKind].y=start.ey+y-start.y}draw()});
-canvas.addEventListener('pointerup',()=>{dragging=false;dragKind=null});canvas.addEventListener('pointercancel',()=>{dragging=false;dragKind=null});
+canvas.addEventListener('pointermove',e=>{let r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*900/r.width,y=(e.clientY-r.top)*1200/r.height;if(!dragging){guides=[];return}if(resizeHandle){scaleFromBounds(dragKind,start.bounds,resizeHandle,x,y,start.origin,start.initialSize,start.pointerStart)}else{setPosition(dragKind,start.ex+x-start.x,start.ey+y-start.y);guides=[];snapPosition(dragKind)}draw()});
+canvas.addEventListener('pointerup',()=>{dragging=false;dragKind=null;resizeHandle=null;guides=[];draw()});canvas.addEventListener('pointercancel',()=>{dragging=false;dragKind=null;resizeHandle=null;guides=[];draw()});
 $('saveBtn').onclick=()=>{try{draw(false);let a=document.createElement('a');a.download='mayak-stone-maket.png';a.href=canvas.toDataURL('image/png');a.click();$('status').textContent='Макет сохранён в PNG.';draw()}catch(e){draw();$('status').textContent='Браузер не разрешил сохранить изображение памятника с Wix (ограничение CORS). Нужно сохранить исходную фотографию на компьютер и подключить её локально.'}};
-$('resetBtn').onclick=()=>{portrait=null;px=450;py=455;size=205;Object.assign(elements,{name:{x:450,y:790,scale:1,base:42},dates:{x:450,y:890,scale:1,base:30},epitaph:{x:450,y:990,scale:1,base:34},symbol:{x:450,y:180,scale:1,base:66}});setSelected('name');$('portraitFile').value='';$('portraitSize').value=205;$('fullName').value='Иванов Иван Иванович';$('birth').value='01.01.1950';$('death').value='01.01.2025';$('epitaph').value='Светлая память';$('symbol').value='';draw()};
+$('resetBtn').onclick=()=>{portraitObjects=[];nextPortraitId=1;selectedObjectId=null;Object.assign(elements,{name:{x:450,y:790,scale:1,base:42},dates:{x:450,y:890,scale:1,base:30},epitaph:{x:450,y:990,scale:1,base:34},symbol:{x:450,y:180,scale:1,base:66}});setSelected('name');$('portraitFile').value='';$('portraitSize').value=205;$('exampleType').value='oval';$('fullName').value='Иванов Иван Иванович';$('birth').value='01.01.1950';$('death').value='01.01.2025';$('epitaph').value='Светлая память';$('symbol').value='';draw()};
 </script>
 </body></html>
